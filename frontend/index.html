@@ -1,0 +1,44 @@
+<!doctype html>
+<html lang="en">
+<head><meta charset="utf-8"><title>SLA Sentinel</title>
+<style>body{font-family:system-ui,sans-serif;max-width:760px;margin:40px auto;padding:0 16px;color:#222}
+.card{border:1px solid #ddd;border-radius:10px;padding:16px;margin:14px 0}
+.dot{display:inline-block;width:12px;height:12px;border-radius:99px;background:#bbb;margin-right:8px}
+.ok{background:#2e9e4f}.degraded{background:#e0a800}.down{background:#c0392b}
+small{color:#666} a{color:#1456b8}</style></head>
+<body>
+<h1>SLA Sentinel</h1>
+<p>Semantic health checks. Validators fetch each service and judge whether
+its health criterion actually holds, not just whether it returns 200.
+Contract: <a id="explorer" href="#">explorer</a></p>
+<div id="list">Loading services from StudioNet...</div>
+<script type="module">
+import { createClient } from "https://esm.sh/genlayer-js@2.2.1";
+import { studionet } from "https://esm.sh/genlayer-js@2.2.1/chains";
+const CONTRACT = "0xd2fE59AEcAbCef3EbBA74edF670899aa32B16B3c"; // set after deploy
+document.getElementById("explorer").href =
+  "https://explorer-studio.genlayer.com/address/" + CONTRACT;
+const client = createClient({ chain: studionet });
+const list = document.getElementById("list");
+try {
+  const ids = JSON.parse(await client.readContract({
+    address: CONTRACT, functionName: "list_ids", args: [] }));
+  if (!ids.length) list.textContent = "No services registered yet.";
+  list.innerHTML = "";
+  for (const id of ids) {
+    const s = JSON.parse(await client.readContract({
+      address: CONTRACT, functionName: "get_service", args: [id] }));
+    const div = document.createElement("div"); div.className = "card";
+    div.innerHTML = `<h3><span class="dot ${s.last_status}"></span><span class="name"></span></h3>
+      <p class="crit"></p>
+      <p><small>Status: ${s.last_status || "never probed"} (${s.last_reason || "-"})
+      <br>Uptime: ${s.uptime_pct}% over ${s.probes} probes · incidents: ${s.incidents}
+      · current ok streak: ${s.streak}
+      <br><a href="${s.url}">${s.url}</a></small></p>`;
+    div.querySelector(".name").textContent = s.name;
+    div.querySelector(".crit").textContent = "Criterion: " + s.criterion;
+    list.appendChild(div);
+  }
+} catch (e) { list.textContent = "Could not read the contract: " + e.message; }
+</script>
+</body></html>
